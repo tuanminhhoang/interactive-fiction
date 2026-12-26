@@ -1,4 +1,10 @@
-import { apiRequest, clearStatus, showError, showLoading } from "../api.js";
+import {
+  ApiError,
+  apiRequest,
+  clearStatus,
+  showError,
+  showLoading,
+} from "../api.js";
 
 export async function renderPlayerView(container, storyId) {
   container.innerHTML = `
@@ -82,12 +88,24 @@ export async function renderPlayerView(container, storyId) {
       clearStatus(statusElement);
       renderCurrentScene();
     } catch (error) {
-      showError(statusElement, error);
+      showError(statusElement, getMoveErrorMessage(error));
       buttons.forEach((button) => {
         button.disabled = false;
       });
     }
   }
+}
+
+export function getMoveErrorMessage(error) {
+  if (
+    error instanceof ApiError &&
+    error.status === 404 &&
+    error.message === "Playthrough not found"
+  ) {
+    return "This playthrough is no longer available. The story may have been deleted. Return to the story list and start again.";
+  }
+
+  return error instanceof Error ? error.message : String(error);
 }
 
 export function renderPlayerScene(scene) {

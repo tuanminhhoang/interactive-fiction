@@ -127,8 +127,10 @@ updated scene, `400` for invalid input, or `404` if it does not exist.
 
 ### `DELETE /api/scenes/:id`
 
-Returns `204`, or `404`. Deleting a scene referenced as a choice destination is
-rejected with `409`; the scene is not deleted.
+Returns `204`, or `404`. Deleting a scene referenced by an incoming choice or
+an active playthrough is rejected with `409`; the response explains the
+conflict and the scene is not deleted. Choices leaving a successfully deleted
+scene are removed by the database cascade.
 
 ## Choices
 

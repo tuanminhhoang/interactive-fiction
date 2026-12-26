@@ -4,6 +4,59 @@ import test from "node:test";
 import app from "../src/app.js";
 import { prisma } from "../src/db.js";
 
+test("refuses to delete a scene used by a playthrough with a clear 409", async () => {
+  const server = app.listen(0);
+  const listening = new Promise((resolve, reject) => {
+    server.once("listening", resolve);
+    server.once("error", reject);
+  });
+  let storyId;
+  let sceneId;
+
+  try {
+    const story = await prisma.story.create({
+      data: { title: `Active playthrough delete test ${randomUUID()}` },
+    });
+    storyId = story.id;
+    const scene = await prisma.scene.create({
+      data: {
+        storyId,
+        title: "Current scene",
+        body: "A playthrough is currently here.",
+      },
+    });
+    sceneId = scene.id;
+    await prisma.playthrough.create({
+      data: { storyId, currentSceneId: sceneId },
+    });
+
+    await listening;
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/scenes/${sceneId}`,
+      { method: "DELETE" },
+    );
+
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), {
+      error: "Cannot delete this scene while a playthrough is currently on it.",
+    });
+
+    const sceneAfterDeleteAttempt = await prisma.scene.findUnique({
+      where: { id: sceneId },
+    });
+    assert.ok(sceneAfterDeleteAttempt);
+  } finally {
+    if (server.listening) {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    if (storyId) {
+      await prisma.playthrough.deleteMany({ where: { storyId } });
+      await prisma.story.delete({ where: { id: storyId } });
+    }
+    await prisma.$disconnect();
+  }
+});
+
 test("requires a valid image URL when creating or updating a scene", async () => {
   const server = app.listen(0);
   const listening = new Promise((resolve, reject) => {

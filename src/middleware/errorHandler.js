@@ -12,9 +12,9 @@ export function errorHandler(err, req, res, next) {
   }
 
   if (err?.code === "P2003") {
-  return res.status(409).json({
-    error: "Cannot delete this scene while other choices still point to it.",
-  });
+    return res.status(409).json({
+      error: "Cannot complete this operation while a related record still references this scene.",
+    });
   }
   const status = err?.status ?? err?.statusCode;
   if (Number.isInteger(status) && status >= 400 && status < 500) {

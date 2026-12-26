@@ -1,6 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderPlayerScene } from "../public/js/views/player.js";
+import { ApiError } from "../public/js/api.js";
+import {
+  getMoveErrorMessage,
+  renderPlayerScene,
+} from "../public/js/views/player.js";
+
+test("explains when a playthrough disappeared before the player could move", () => {
+  assert.equal(
+    getMoveErrorMessage(new ApiError("Playthrough not found", 404)),
+    "This playthrough is no longer available. The story may have been deleted. Return to the story list and start again.",
+  );
+  assert.equal(
+    getMoveErrorMessage(new ApiError("Choice is not available.", 409)),
+    "Choice is not available.",
+  );
+});
 
 test("renders escaped scene text and available choice buttons", () => {
   const html = renderPlayerScene({

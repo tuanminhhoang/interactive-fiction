@@ -216,9 +216,52 @@ scenesRouter.delete("/:id", async (req, res, next) => {
       return next(createHttpError(400, "Invalid scene id"));
     }
 
-    await prisma.scene.delete({
+    const scene = await prisma.scene.findUnique({
       where: { id },
+      select: {
+        id: true,
+        _count: {
+          select: {
+            incoming: true,
+            playthroughs: true,
+          },
+        },
+      },
     });
+    if (!scene) {
+      return next(createHttpError(404, "Scene not found"));
+    }
+
+    if (scene._count.playthroughs > 0) {
+      return next(
+        createHttpError(
+          409,
+          "Cannot delete this scene while a playthrough is currently on it.",
+        ),
+      );
+    }
+    if (scene._count.incoming > 0) {
+      return next(
+        createHttpError(
+          409,
+          "Cannot delete this scene while choices still point to it.",
+        ),
+      );
+    }
+
+    try {
+      await prisma.scene.delete({ where: { id } });
+    } catch (error) {
+      if (error?.code === "P2003") {
+        return next(
+          createHttpError(
+            409,
+            "Cannot delete this scene while a choice or playthrough still references it.",
+          ),
+        );
+      }
+      throw error;
+    }
 
     return res.status(204).send();
   } catch (err) {

@@ -1,6 +1,6 @@
 import { apiRequest, showLoading, showError, clearStatus } from "../api.js";
 
-export async function renderLandingPage(container) {
+export function renderLandingPage(container) {
   container.innerHTML = `
     <section class="landing-page">
       <div class="landing-content">

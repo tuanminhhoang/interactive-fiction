@@ -11,7 +11,6 @@ test("POST /api/stories/:id/publish returns 409 with details on invalid graph", 
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
-  // Thay ID 999999 bằng story seed/test thực tế nếu cần test 200
   const res = await fetch(`${baseUrl}/api/stories/999999/publish`, {
     method: "POST",
   });

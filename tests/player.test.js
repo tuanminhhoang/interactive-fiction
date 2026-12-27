@@ -28,6 +28,7 @@ test("renders escaped scene text and available choice buttons", () => {
   assert.match(html, /A &lt;strange&gt; place/);
   assert.match(html, /Look &amp; listen\./);
   assert.match(html, /class="player-choice-btn" data-choice-id="7"/);
+  assert.match(html, /class="player-scene-options" hidden/);
   assert.match(html, /Go &lt;inside&gt;/);
 });
 
@@ -40,6 +41,7 @@ test("renders the ending screen without choice buttons", () => {
   });
 
   assert.match(html, /class="player-ending"/);
+  assert.match(html, /class="player-scene-options" hidden/);
   assert.match(html, /The End/);
   assert.match(html, /class="play-again-btn">Play Again/);
   assert.doesNotMatch(html, /player-choice-btn/);
@@ -55,4 +57,16 @@ test("renders and escapes a custom ending type", () => {
   });
 
   assert.match(html, /<h3>Secret &lt;ending&gt;<\/h3>/);
+});
+
+test("keeps scene choices hidden until the player finishes reading", () => {
+  const html = renderPlayerScene({
+    title: "A branching point",
+    body: "Choose your path.",
+    isEnding: false,
+    outgoing: [{ id: 4, label: "Continue" }],
+  });
+
+  assert.match(html, /class="player-scene-options" hidden/);
+  assert.match(html, /class="player-choice-btn" data-choice-id="4"/);
 });

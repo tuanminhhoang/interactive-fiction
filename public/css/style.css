@@ -611,6 +611,21 @@ body.player-mode #app {
   animation: vn-caret 0.8s steps(1, end) infinite;
 }
 
+.player-view.is-typing {
+  cursor: pointer;
+}
+
+.player-scene-options {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 0.65rem;
+}
+
+.player-scene-options[hidden] {
+  display: none;
+}
+
 @keyframes vn-caret {
   50% {
     opacity: 0;

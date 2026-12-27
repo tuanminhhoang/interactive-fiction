@@ -84,6 +84,30 @@ test("requires a valid image URL when creating or updating a scene", async () =>
     });
     assert.equal(missingImageResponse.status, 400);
 
+    const tooManyTitleWordsResponse = await fetch(`${baseUrl}/api/scenes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storyId,
+        title: Array(11).fill("word").join(" "),
+        body: "Short body.",
+        imageUrl: "https://example.com/background.jpg",
+      }),
+    });
+    assert.equal(tooManyTitleWordsResponse.status, 400);
+
+    const tooManyBodyWordsResponse = await fetch(`${baseUrl}/api/scenes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storyId,
+        title: "Short title",
+        body: Array(201).fill("word").join(" "),
+        imageUrl: "https://example.com/background.jpg",
+      }),
+    });
+    assert.equal(tooManyBodyWordsResponse.status, 400);
+
     const createResponse = await fetch(`${baseUrl}/api/scenes`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -150,6 +174,26 @@ test("requires a valid image URL when creating or updating a scene", async () =>
     const updatedScene = await updateResponse.json();
     assert.equal(updatedScene.imageUrl, "https://example.com/updated.jpg");
     assert.equal(updatedScene.endingType, "Good ending");
+
+    const tooManyTitlePatch = await fetch(
+      `${baseUrl}/api/scenes/${scene.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: Array(11).fill("word").join(" ") }),
+      },
+    );
+    assert.equal(tooManyTitlePatch.status, 400);
+
+    const tooManyBodyPatch = await fetch(
+      `${baseUrl}/api/scenes/${scene.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: Array(201).fill("word").join(" ") }),
+      },
+    );
+    assert.equal(tooManyBodyPatch.status, 400);
 
     const clearEndingResponse = await fetch(
       `${baseUrl}/api/scenes/${scene.id}`,

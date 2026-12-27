@@ -1,5 +1,8 @@
 import { apiRequest, showLoading, showError, clearStatus } from "../api.js";
 
+const MAX_STORY_TITLE_WORDS = 10;
+const MAX_STORY_SUMMARY_WORDS = 50;
+
 export function renderLandingPage(container) {
   container.innerHTML = `
     <section class="landing-page">
@@ -32,10 +35,12 @@ export async function renderStoryList(container, mode = "manage") {
               <label>
                 Title
                 <input type="text" name="title" required placeholder="e.g. Night at the Lighthouse" />
+                <small class="word-count" data-word-count-for="title"></small>
               </label>
               <label>
                 Summary
                 <textarea name="summary" rows="2" placeholder="Short description..."></textarea>
+                <small class="word-count" data-word-count-for="summary"></small>
               </label>
               <button type="submit">Create Story</button>
               <p id="create-story-status" role="status"></p>
@@ -155,6 +160,14 @@ export async function renderStoryList(container, mode = "manage") {
   });
 
   if (isManageMode) {
+    updateStoryWordCounts(form);
+    form.addEventListener("input", () => {
+      updateStoryWordCounts(form);
+      if (createStatus.dataset.state === "error") {
+        clearStatus(createStatus);
+      }
+    });
+
     listEl.addEventListener("click", async (event) => {
       const deleteButton = event.target.closest(".delete-story-btn");
       if (!deleteButton) {
@@ -189,6 +202,20 @@ export async function renderStoryList(container, mode = "manage") {
 
       if (!title) {
         showError(createStatus, "Title is required.");
+        return;
+      }
+      if (countWords(title) > MAX_STORY_TITLE_WORDS) {
+        showError(
+          createStatus,
+          `Story title cannot exceed ${MAX_STORY_TITLE_WORDS} words.`,
+        );
+        return;
+      }
+      if (countWords(summary) > MAX_STORY_SUMMARY_WORDS) {
+        showError(
+          createStatus,
+          `Story summary cannot exceed ${MAX_STORY_SUMMARY_WORDS} words.`,
+        );
         return;
       }
 
@@ -254,6 +281,21 @@ export function renderStoryListItems(items, pagination = null, mode = "manage") 
         `,
     )
     .join("");
+}
+
+function countWords(value) {
+  return value.trim().match(/\S+/g)?.length ?? 0;
+}
+
+function updateStoryWordCounts(form) {
+  for (const counter of form.querySelectorAll("[data-word-count-for]")) {
+    const field = form.elements[counter.dataset.wordCountFor];
+    const maxWords =
+      counter.dataset.wordCountFor === "title"
+        ? MAX_STORY_TITLE_WORDS
+        : MAX_STORY_SUMMARY_WORDS;
+    counter.textContent = `${countWords(field.value)} / ${maxWords} words`;
+  }
 }
 
 function escapeHtml(str) {

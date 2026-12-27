@@ -4,6 +4,9 @@ import { validateStoryGraph } from "../service/graphValidation.js";
 
 export const storiesRouter = Router();
 
+const MAX_TITLE_WORDS = 10;
+const MAX_SUMMARY_WORDS = 50;
+
 function parsePositiveInt(value) {
   if (!/^\d+$/.test(String(value))) return null;
   const n = Number(value);
@@ -32,6 +35,16 @@ storiesRouter.post("/", async (req, res, next) => {
 
     if (!title) {
       return next(createHttpError(400, "Title is required"));
+    }
+    if (countWords(title) > MAX_TITLE_WORDS) {
+      return next(
+        createHttpError(400, `Title cannot exceed ${MAX_TITLE_WORDS} words`),
+      );
+    }
+    if (countWords(summary) > MAX_SUMMARY_WORDS) {
+      return next(
+        createHttpError(400, `Summary cannot exceed ${MAX_SUMMARY_WORDS} words`),
+      );
     }
 
     const story = await prisma.story.create({
@@ -216,6 +229,11 @@ storiesRouter.patch("/:id", async (req, res, next) => {
     if (req.body?.title !== undefined) {
       const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
       if (!title) return next(createHttpError(400, "Title cannot be empty"));
+      if (countWords(title) > MAX_TITLE_WORDS) {
+        return next(
+          createHttpError(400, `Title cannot exceed ${MAX_TITLE_WORDS} words`),
+        );
+      }
       data.title = title;
     }
 
@@ -223,7 +241,13 @@ storiesRouter.patch("/:id", async (req, res, next) => {
       if (typeof req.body.summary !== "string") {
         return next(createHttpError(400, "Summary must be a string"));
       }
-      data.summary = req.body.summary.trim();
+      const summary = req.body.summary.trim();
+      if (countWords(summary) > MAX_SUMMARY_WORDS) {
+        return next(
+          createHttpError(400, `Summary cannot exceed ${MAX_SUMMARY_WORDS} words`),
+        );
+      }
+      data.summary = summary;
     }
 
     if (req.body?.published !== undefined) {
@@ -283,3 +307,7 @@ storiesRouter.delete("/:id", async (req, res, next) => {
     return next(err);
   }
 });
+
+function countWords(value) {
+  return value.trim().match(/\S+/g)?.length ?? 0;
+}

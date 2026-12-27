@@ -1,7 +1,28 @@
 import { apiRequest, showError, showLoading } from "../api.js";
 
+const MAX_CHOICES_PER_SCENE = 4;
+
 export function renderChoiceEditor(scene, scenes) {
   const choices = scene.outgoing ?? [];
+  const addChoiceForm =
+    choices.length < MAX_CHOICES_PER_SCENE
+      ? `<form class="add-choice-form" data-from-id="${scene.id}">
+          <label>
+            New choice
+            <input name="label" placeholder="Choice label" required />
+          </label>
+          <label>
+            Target scene
+            <select name="toSceneId" required>
+              <option value="">Target scene...</option>
+              ${renderSceneOptions(scenes)}
+            </select>
+          </label>
+          <button type="submit">Add Choice</button>
+        </form>`
+      : `<p class="choice-limit-message" role="status">
+          Maximum of ${MAX_CHOICES_PER_SCENE} choices reached. Remove an existing choice before adding another.
+        </p>`;
 
   return `
     <section class="choice-editor">
@@ -35,20 +56,7 @@ export function renderChoiceEditor(scene, scenes) {
         }
       </div>
       <p class="choice-status" role="status" aria-live="polite"></p>
-      <form class="add-choice-form" data-from-id="${scene.id}">
-        <label>
-          New choice
-          <input name="label" placeholder="Choice label" required />
-        </label>
-        <label>
-          Target scene
-          <select name="toSceneId" required>
-            <option value="">Target scene...</option>
-            ${renderSceneOptions(scenes)}
-          </select>
-        </label>
-        <button type="submit">Add Choice</button>
-      </form>
+      ${addChoiceForm}
     </section>
   `;
 }

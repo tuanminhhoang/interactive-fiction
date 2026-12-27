@@ -534,6 +534,16 @@ button:disabled {
   margin: 0.5rem 0;
 }
 
+.word-count {
+  color: var(--muted);
+  font: 0.8rem/1.4 system-ui, sans-serif;
+}
+
+.choice-limit-message {
+  margin: 0.5rem 0;
+  color: var(--muted);
+}
+
 
 body.player-mode {
   background: #0c1014;

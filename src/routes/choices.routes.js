@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../db.js";
 
 const router = Router();
+const MAX_CHOICES_PER_SCENE = 4;
 
 router.post("/scenes/:id/choices", async (req, res) => {
   const fromSceneId = parsePathId(req.params.id);
@@ -45,6 +46,15 @@ router.post("/scenes/:id/choices", async (req, res) => {
   if (sourceScene.storyId !== targetScene.storyId) {
     return res.status(400).json({
       error: "Choice target must belong to the same story as its source scene.",
+    });
+  }
+
+  const choiceCount = await prisma.choice.count({
+    where: { fromSceneId: sourceScene.id },
+  });
+  if (choiceCount >= MAX_CHOICES_PER_SCENE) {
+    return res.status(409).json({
+      error: `A scene can have at most ${MAX_CHOICES_PER_SCENE} choices.`,
     });
   }
 

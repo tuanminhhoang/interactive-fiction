@@ -3,6 +3,9 @@ import { prisma } from "../db.js";
 
 export const scenesRouter = Router();
 
+const MAX_TITLE_WORDS = 10;
+const MAX_BODY_WORDS = 200;
+
 function parsePositiveInt(value) {
   if (!/^\d+$/.test(String(value))) return null;
   const n = Number(value);
@@ -42,6 +45,16 @@ scenesRouter.post("/", async (req, res, next) => {
     }
     if (!title) {
       return next(createHttpError(400, "Title is required"));
+    }
+    if (countWords(title) > MAX_TITLE_WORDS) {
+      return next(
+        createHttpError(400, `Title cannot exceed ${MAX_TITLE_WORDS} words`),
+      );
+    }
+    if (countWords(body) > MAX_BODY_WORDS) {
+      return next(
+        createHttpError(400, `Body cannot exceed ${MAX_BODY_WORDS} words`),
+      );
     }
     if (!isHttpUrl(imageUrl)) {
       return next(createHttpError(400, "A valid HTTP or HTTPS imageUrl is required"));
@@ -152,11 +165,21 @@ scenesRouter.patch("/:id", async (req, res, next) => {
       if (!title) {
         return next(createHttpError(400, "Title cannot be empty"));
       }
+      if (countWords(title) > MAX_TITLE_WORDS) {
+        return next(
+          createHttpError(400, `Title cannot exceed ${MAX_TITLE_WORDS} words`),
+        );
+      }
       data.title = title;
     }
     if (req.body?.body !== undefined) {
       if (typeof req.body.body !== "string") {
         return next(createHttpError(400, "Body must be a string"));
+      }
+      if (countWords(req.body.body) > MAX_BODY_WORDS) {
+        return next(
+          createHttpError(400, `Body cannot exceed ${MAX_BODY_WORDS} words`),
+        );
       }
       data.body = req.body.body;
     }
@@ -279,4 +302,8 @@ function isHttpUrl(value) {
   } catch {
     return false;
   }
+}
+
+function countWords(value) {
+  return value.trim().match(/\S+/g)?.length ?? 0;
 }

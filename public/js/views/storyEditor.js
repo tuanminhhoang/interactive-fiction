@@ -1,6 +1,11 @@
 import { apiRequest, showLoading, showError, clearStatus } from "../api.js";
 import { bindSceneEditors, renderSceneEditor } from "./sceneEditor.js";
 
+const MAX_SCENE_TITLE_WORDS = 10;
+const MAX_SCENE_BODY_WORDS = 200;
+const MAX_STORY_TITLE_WORDS = 10;
+const MAX_STORY_SUMMARY_WORDS = 50;
+
 export async function renderStoryEditor(container, storyId) {
   if (!storyId) {
     container.innerHTML = `<p>Invalid story ID. <a href="#/">Back to stories</a></p>`;
@@ -38,8 +43,16 @@ export async function renderStoryEditor(container, storyId) {
         </p>
 
         <form id="story-meta-form" class="card">
-          <label>Title <input name="title" value="${escapeAttr(story.title)}" required /></label>
-          <label>Summary <textarea name="summary" rows="2">${escapeHtml(story.summary ?? "")}</textarea></label>
+          <label>
+            Title
+            <input name="title" value="${escapeAttr(story.title)}" required />
+            <small class="word-count" data-word-count-for="title"></small>
+          </label>
+          <label>
+            Summary
+            <textarea name="summary" rows="2">${escapeHtml(story.summary ?? "")}</textarea>
+            <small class="word-count" data-word-count-for="summary"></small>
+          </label>
           <label>
             Start Scene
             <select name="startSceneId">
@@ -69,8 +82,16 @@ export async function renderStoryEditor(container, storyId) {
 
         <form id="create-scene-form" class="card">
           <h2>Add Scene</h2>
-          <label>Title <input name="title" required /></label>
-          <label>Body <textarea name="body" rows="3"></textarea></label>
+          <label>
+            Title
+            <input name="title" required />
+            <small class="word-count" data-word-count-for="title"></small>
+          </label>
+          <label>
+            Body
+            <textarea name="body" rows="3"></textarea>
+            <small class="word-count" data-word-count-for="body"></small>
+          </label>
           <label>
             Background image URL
             <input
@@ -94,6 +115,7 @@ export async function renderStoryEditor(container, storyId) {
               />
             </label>
           </div>
+          <p id="scene-form-status" role="status"></p>
           <button type="submit">Add Scene</button>
         </form>
 
@@ -115,6 +137,23 @@ export async function renderStoryEditor(container, storyId) {
     const metaStatus = contentEl.querySelector("#meta-status");
     const createSceneForm = contentEl.querySelector("#create-scene-form");
     const endingTypeField = createSceneForm.querySelector(".ending-type-field");
+    const sceneFormStatus = contentEl.querySelector("#scene-form-status");
+
+    updateStoryWordCounts(metaForm);
+    metaForm.addEventListener("input", () => {
+      updateStoryWordCounts(metaForm);
+      if (metaStatus.dataset.state === "error") {
+        clearStatus(metaStatus);
+      }
+    });
+
+    updateSceneWordCounts(createSceneForm);
+    createSceneForm.addEventListener("input", () => {
+      updateSceneWordCounts(createSceneForm);
+      if (sceneFormStatus.dataset.state === "error") {
+        clearStatus(sceneFormStatus);
+      }
+    });
 
     createSceneForm.elements.isEnding.addEventListener("change", () => {
       endingTypeField.hidden = !createSceneForm.elements.isEnding.checked;
@@ -126,13 +165,30 @@ export async function renderStoryEditor(container, storyId) {
     metaForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const startVal = metaForm.startSceneId.value;
+      const title = metaForm.title.value.trim();
+      const summary = metaForm.summary.value.trim();
+      if (countWords(title) > MAX_STORY_TITLE_WORDS) {
+        showError(
+          metaStatus,
+          `Story title cannot exceed ${MAX_STORY_TITLE_WORDS} words.`,
+        );
+        return;
+      }
+      if (countWords(summary) > MAX_STORY_SUMMARY_WORDS) {
+        showError(
+          metaStatus,
+          `Story summary cannot exceed ${MAX_STORY_SUMMARY_WORDS} words.`,
+        );
+        return;
+      }
+
       try {
         showLoading(metaStatus, "Saving...");
         await apiRequest(`/api/stories/${storyId}`, {
           method: "PATCH",
           body: {
-            title: metaForm.title.value.trim(),
-            summary: metaForm.summary.value.trim(),
+            title,
+            summary,
             published: metaForm.published.checked,
             startSceneId: startVal ? Number(startVal) : null,
           },
@@ -178,13 +234,29 @@ export async function renderStoryEditor(container, storyId) {
     createSceneForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const f = e.currentTarget;
+      const title = f.title.value.trim();
+      const body = f.body.value.trim();
+      const titleWords = countWords(title);
+      const bodyWords = countWords(body);
+      if (
+        titleWords > MAX_SCENE_TITLE_WORDS ||
+        bodyWords > MAX_SCENE_BODY_WORDS
+      ) {
+        const message =
+          titleWords > MAX_SCENE_TITLE_WORDS
+            ? `Scene title cannot exceed ${MAX_SCENE_TITLE_WORDS} words.`
+            : `Scene body cannot exceed ${MAX_SCENE_BODY_WORDS} words.`;
+        showError(sceneFormStatus, message);
+        return;
+      }
+
       try {
         await apiRequest("/api/scenes", {
           method: "POST",
           body: {
             storyId,
-            title: f.title.value.trim(),
-            body: f.body.value.trim(),
+            title,
+            body,
             imageUrl: f.imageUrl.value.trim(),
             isEnding: f.isEnding.checked,
             endingType: f.isEnding.checked
@@ -200,6 +272,32 @@ export async function renderStoryEditor(container, storyId) {
   }
 
   await loadAndRender();
+}
+
+function countWords(value) {
+  return value.trim().match(/\S+/g)?.length ?? 0;
+}
+
+function updateSceneWordCounts(form) {
+  for (const counter of form.querySelectorAll("[data-word-count-for]")) {
+    const field = form.elements[counter.dataset.wordCountFor];
+    const maxWords =
+      counter.dataset.wordCountFor === "title"
+        ? MAX_SCENE_TITLE_WORDS
+        : MAX_SCENE_BODY_WORDS;
+    counter.textContent = `${countWords(field.value)} / ${maxWords} words`;
+  }
+}
+
+function updateStoryWordCounts(form) {
+  for (const counter of form.querySelectorAll("[data-word-count-for]")) {
+    const field = form.elements[counter.dataset.wordCountFor];
+    const maxWords =
+      counter.dataset.wordCountFor === "title"
+        ? MAX_STORY_TITLE_WORDS
+        : MAX_STORY_SUMMARY_WORDS;
+    counter.textContent = `${countWords(field.value)} / ${maxWords} words`;
+  }
 }
 
 function escapeHtml(str) {

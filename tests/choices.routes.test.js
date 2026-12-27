@@ -72,6 +72,36 @@ test("creates same-story choices and rejects cross-story targets", async () => {
     assert.equal(createdChoice.fromSceneId, sourceScene.id);
     assert.equal(createdChoice.toSceneId, sameStoryTarget.id);
 
+    await prisma.choice.createMany({
+      data: Array.from({ length: 3 }, (_, index) => ({
+        label: `Extra choice ${index + 1}`,
+        fromSceneId: sourceScene.id,
+        toSceneId: sameStoryTarget.id,
+      })),
+    });
+
+    const overLimitResponse = await fetch(
+      `${baseUrl}/api/scenes/${sourceScene.id}/choices`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: "One too many",
+          toSceneId: sameStoryTarget.id,
+        }),
+      },
+    );
+    assert.equal(overLimitResponse.status, 409);
+    assert.deepEqual(await overLimitResponse.json(), {
+      error: "A scene can have at most 4 choices.",
+    });
+    await prisma.choice.deleteMany({
+      where: {
+        fromSceneId: sourceScene.id,
+        id: { not: createdChoice.id },
+      },
+    });
+
     const crossStoryResponse = await fetch(
       `${baseUrl}/api/scenes/${sourceScene.id}/choices`,
       {

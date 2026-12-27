@@ -1,5 +1,7 @@
 const routes = [
-  { pattern: /^\/?$/, name: "story-list" },
+  { pattern: /^\/?$/, name: "home" },
+  { pattern: /^\/play$/, name: "play-list" },
+  { pattern: /^\/manage$/, name: "manage-list" },
   { pattern: /^\/stories\/(\d+)\/edit$/, name: "story-editor" },
   { pattern: /^\/stories\/(\d+)\/play$/, name: "story-player" },
 ];
@@ -15,13 +17,13 @@ export function parseHashRoute(hash = window.location.hash) {
       };
     }
   }
-  return { name: "story-list", params: { id: null } };
+  return { name: "home", params: { id: null } };
 }
 
 export function createRouter({ container, handlers, onRouteChange }) {
   async function render() {
     const route = parseHashRoute();
-    const handler = handlers[route.name] ?? handlers["story-list"];
+    const handler = handlers[route.name] ?? handlers.home;
     onRouteChange?.(route);
     await handler(container, route.params);
   }

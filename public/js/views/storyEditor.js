@@ -9,7 +9,7 @@ export async function renderStoryEditor(container, storyId) {
 
   container.innerHTML = `
     <section class="story-editor-view">
-      <p><a href="#/">← Back to Stories</a></p>
+      <p><a href="#/manage">← Back to Manage Stories</a></p>
       <div id="editor-status" role="status">Loading story...</div>
       <div id="editor-content"></div>
     </section>

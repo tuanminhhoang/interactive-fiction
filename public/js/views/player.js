@@ -9,7 +9,7 @@ import {
 export async function renderPlayerView(container, storyId) {
   container.innerHTML = `
     <section class="player-view">
-      <p><a href="#/">Back to Stories</a></p>
+      <p><a href="#/play">Back to Stories</a></p>
       <h1>Play Story</h1>
       <img id="player-background-image" class="player-background-image" alt="" />
       <div id="player-status" role="status">Starting story...</div>

@@ -1,27 +1,54 @@
 import { apiRequest, showLoading, showError, clearStatus } from "../api.js";
 
-export async function renderStoryList(container) {
+export async function renderLandingPage(container) {
+  container.innerHTML = `
+    <section class="landing-page">
+      <div class="landing-content">
+        <p class="landing-eyebrow">Interactive Fiction</p>
+        <h1>Interactive Storytelling</h1>
+        <p class="landing-description">
+          Create branching stories with images, choices, and multiple endings right in your browser.
+        </p>
+        <nav class="landing-actions" aria-label="Choose what to do">
+          <a class="landing-action landing-action-primary" href="#/play">Play</a>
+          <a class="landing-action" href="#/manage">Create / Edit</a>
+        </nav>
+      </div>
+    </section>
+  `;
+}
+
+export async function renderStoryList(container, mode = "manage") {
+  const isManageMode = mode === "manage";
+  const pageTitle = isManageMode ? "Manage Stories" : "Choose a Story to Play";
   container.innerHTML = `
     <section class="story-list-view">
-      <h1>Interactive Fiction</h1>
-
-      <form id="create-story-form" class="card">
-        <h2>Create New Story</h2>
-        <label>
-          Title
-          <input type="text" name="title" required placeholder="e.g. Night at the Lighthouse" />
-        </label>
-        <label>
-          Summary
-          <textarea name="summary" rows="2" placeholder="Short description..."></textarea>
-        </label>
-        <button type="submit">Create Story</button>
-        <p id="create-story-status" role="status"></p>
-      </form>
-
+      <p class="page-back-link"><a href="#/">← Main Menu</a></p>
+      <h1>${pageTitle}</h1>
+      ${
+        isManageMode
+          ? `<form id="create-story-form" class="card">
+              <h2>Create New Story</h2>
+              <label>
+                Title
+                <input type="text" name="title" required placeholder="e.g. Night at the Lighthouse" />
+              </label>
+              <label>
+                Summary
+                <textarea name="summary" rows="2" placeholder="Short description..."></textarea>
+              </label>
+              <button type="submit">Create Story</button>
+              <p id="create-story-status" role="status"></p>
+            </form>`
+          : ""
+      }
       <section class="existing-stories-section" aria-labelledby="existing-stories-heading">
-        <h2 id="existing-stories-heading">Browse Existing Stories</h2>
-        <p>Choose <strong>Play</strong> on a story below to begin, or choose <strong>Edit</strong> to see how it is made.</p>
+        <h2 id="existing-stories-heading">${isManageMode ? "Browse Existing Stories" : "Stories"}</h2>
+        <p>${
+          isManageMode
+            ? "Create, edit or remove your stories."
+            : "Choose a story to begin playing."
+        }</p>
       </section>
       <form id="story-filters" class="story-filters">
         <label>
@@ -89,12 +116,14 @@ export async function renderStoryList(container) {
         clearStatus(statusEl);
         statusEl.textContent = query || published
           ? "No stories match those filters."
-          : "No stories yet. Create one above!";
+          : isManageMode
+            ? "No stories yet. Create one above!"
+            : "No stories available to play yet.";
         paginationEl.hidden = true;
         return;
       }
       clearStatus(statusEl);
-      listEl.innerHTML = renderStoryListItems(items, pagination);
+      listEl.innerHTML = renderStoryListItems(items, pagination, mode);
       paginationEl.hidden = pagination.totalPages <= 1;
       paginationLabel.textContent =
         `Page ${pagination.page} of ${pagination.totalPages} · ${pagination.totalItems} stories`;
@@ -125,39 +154,68 @@ export async function renderStoryList(container) {
     await loadStories();
   });
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const submitBtn = form.querySelector("button[type='submit']");
-    const title = form.title.value.trim();
-    const summary = form.summary.value.trim();
+  if (isManageMode) {
+    listEl.addEventListener("click", async (event) => {
+      const deleteButton = event.target.closest(".delete-story-btn");
+      if (!deleteButton) {
+        return;
+      }
 
-    if (!title) {
-      showError(createStatus, "Title is required.");
-      return;
-    }
+      const storyId = Number(deleteButton.dataset.id);
+      if (
+        !window.confirm(
+          `Delete "${deleteButton.dataset.title}"? This cannot be undone.`,
+        )
+      ) {
+        return;
+      }
 
-    submitBtn.disabled = true;
-    showLoading(createStatus, "Creating...");
-    try {
-      const data = await apiRequest("/api/stories", {
-        method: "POST",
-        body: { title, summary },
-      });
-      form.reset();
-      clearStatus(createStatus);
-      createStatus.textContent = `Created "${data.title}".`;
-      await loadStories();
-    } catch (err) {
-      showError(createStatus, err);
-    } finally {
-      submitBtn.disabled = false;
-    }
-  });
+      deleteButton.disabled = true;
+      showLoading(statusEl, "Deleting story...");
+      try {
+        await apiRequest(`/api/stories/${storyId}`, { method: "DELETE" });
+        await loadStories();
+      } catch (err) {
+        showError(statusEl, err);
+        deleteButton.disabled = false;
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submitBtn = form.querySelector("button[type='submit']");
+      const title = form.title.value.trim();
+      const summary = form.summary.value.trim();
+
+      if (!title) {
+        showError(createStatus, "Title is required.");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      showLoading(createStatus, "Creating...");
+      try {
+        const data = await apiRequest("/api/stories", {
+          method: "POST",
+          body: { title, summary },
+        });
+        form.reset();
+        clearStatus(createStatus);
+        createStatus.textContent = `Created "${data.title}".`;
+        await loadStories();
+      } catch (err) {
+        showError(createStatus, err);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
 
   await loadStories();
 }
 
-export function renderStoryListItems(items, pagination = null) {
+export function renderStoryListItems(items, pagination = null, mode = "manage") {
+  const isManageMode = mode === "manage";
   return items
     .map(
       (story, index) => `
@@ -176,15 +234,20 @@ export function renderStoryListItems(items, pagination = null) {
               </small>
             </div>
             <div class="story-actions">
-              <a href="#/stories/${story.id}/edit">Edit</a>
               ${
-                story.startSceneId
-                  ? `<a href="#/stories/${story.id}/play">Play</a>`
-                  : `<span aria-disabled="true">${
-                      story._count?.scenes > 0
-                        ? "Choose a start scene to enable Play"
-                        : "Add a scene to enable Play"
-                    }</span>`
+                isManageMode
+                  ? `<a href="#/stories/${story.id}/edit">Edit</a>
+                     <button
+                       type="button"
+                       class="delete-story-btn"
+                       data-id="${story.id}"
+                       data-title="${escapeHtml(story.title)}"
+                     >
+                       Delete
+                     </button>`
+                  : story.startSceneId
+                    ? `<a href="#/stories/${story.id}/play">Play</a>`
+                    : ""
               }
             </div>
           </li>
